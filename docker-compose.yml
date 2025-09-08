@@ -1,0 +1,126 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: clippy
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # TypeScript backend API
+  backend:
+    build:
+      context: ./packages/backend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/clippy
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./packages/backend/src:/app/src
+      - ./temp:/app/temp
+      - ./media:/app/media
+    command: npm run dev
+
+  # Worker Manager - orchestrates all workers
+  worker-manager:
+    build:
+      context: ./packages/backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/clippy
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN}
+      - WORKER_PRESET=${WORKER_PRESET:-standard}
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./packages/backend:/app
+      - ./temp:/app/temp
+      - ./media:/app/media
+      - model_cache:/app/python/tmp
+    working_dir: /app
+    command: bash start-workers.sh ${WORKER_PRESET:-standard}
+
+  # Python speaker analysis workers (can scale independently)
+  python-speaker-worker:
+    build:
+      context: ./packages/backend/python
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN}
+      - PYTHONPATH=.
+    depends_on:
+      - redis
+    volumes:
+      - ./temp:/app/temp
+      - ./media:/app/media
+      - model_cache:/app/tmp
+    deploy:
+      replicas: ${PYTHON_SPEAKER_WORKERS:-2}
+    command: python workers/speaker_analysis_worker.py --redis-host redis --redis-port 6379
+
+  # TypeScript workers (can scale independently)  
+  typescript-workers:
+    build:
+      context: ./packages/backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/clippy
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - WORKER_CONCURRENCY=2
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./packages/backend:/app
+      - ./temp:/app/temp
+      - ./media:/app/media
+    deploy:
+      replicas: ${TYPESCRIPT_WORKERS:-2}
+    working_dir: /app
+    command: npm run workers start --ts-transcription 1 --ts-audio 1 --redis-host redis --redis-port 6379
+
+volumes:
+  redis_data:
+  postgres_data:
+  model_cache:

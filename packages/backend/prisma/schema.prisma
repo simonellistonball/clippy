@@ -1,0 +1,266 @@
+// Clippy video editor database schema
+// Database-agnostic design using Prisma
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql" // Can be mysql, sqlite, sqlserver, mongodb
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String?
+  settings    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  media       MediaFile[]
+  edits       Edit[]
+  clips       SavedClip[]
+  jobs        Job[]
+  
+  @@index([updatedAt])
+  @@map("projects")
+}
+
+model MediaFile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String?  @db.Uuid
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  path        String
+  hash        String   @unique
+  type        MediaType
+  metadata    Json
+  analysis    Json?
+  proxyPath   String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  clips       SavedClip[]
+  clipUsages  ClipUsage[]
+  
+  @@index([projectId])
+  @@index([type])
+  @@index([hash])
+  @@map("media_files")
+}
+
+enum MediaType {
+  VIDEO
+  AUDIO
+  IMAGE
+}
+
+model Edit {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @db.Uuid
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  name        String
+  description String?
+  timeline    Json     // OTIO format stored as JSON
+  version     Int      @default(1)
+  locked      Boolean  @default(false)
+  fps         Float?   @default(30)
+  resolution  Json?    // { width: number, height: number }
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  history     EditHistory[]
+  clips       ClipUsage[]
+  renders     RenderJob[]
+  
+  @@index([projectId])
+  @@index([updatedAt])
+  @@map("edits")
+}
+
+model EditHistory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  editId      String   @db.Uuid
+  edit        Edit     @relation(fields: [editId], references: [id], onDelete: Cascade)
+  
+  version     Int
+  timeline    Json
+  description String?
+  createdAt   DateTime @default(now())
+  
+  @@unique([editId, version])
+  @@index([editId])
+  @@map("edit_history")
+}
+
+model SavedClip {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String?  @db.Uuid
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  name        String
+  description String?
+  sourceId    String   @db.Uuid
+  source      MediaFile @relation(fields: [sourceId], references: [id])
+  
+  sourceType  MediaType
+  startTime   Float?
+  endTime     Float?
+  duration    Float
+  
+  transcript  String?
+  tags        String[]
+  metadata    Json?
+  usageCount  Int      @default(0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  usages      ClipUsage[]
+  
+  @@index([projectId])
+  @@index([sourceId])
+  @@index([tags])
+  @@map("saved_clips")
+}
+
+model ClipUsage {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  editId      String   @db.Uuid
+  edit        Edit     @relation(fields: [editId], references: [id], onDelete: Cascade)
+  
+  clipId      String?  @db.Uuid
+  clip        SavedClip? @relation(fields: [clipId], references: [id])
+  
+  sourceId    String   @db.Uuid
+  source      MediaFile @relation(fields: [sourceId], references: [id])
+  
+  trackIndex  Int
+  position    Float
+  inPoint     Float
+  outPoint    Float
+  effects     Json?
+  
+  createdAt   DateTime @default(now())
+  
+  @@index([editId])
+  @@index([clipId])
+  @@map("clip_usages")
+}
+
+model Job {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String?  @db.Uuid
+  project     Project? @relation(fields: [projectId], references: [id])
+  
+  type        JobType
+  status      JobStatus @default(QUEUED)
+  priority    Int      @default(5)
+  
+  payload     Json
+  progress    Float    @default(0)
+  result      Json?
+  error       String?
+  
+  retryCount  Int      @default(0)
+  maxRetries  Int      @default(3)
+  
+  dependsOn   String?  @db.Uuid
+  dependsOnJob Job?    @relation("JobDependency", fields: [dependsOn], references: [id])
+  dependencies Job[]   @relation("JobDependency")
+  
+  createdAt   DateTime @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  
+  renderJob   RenderJob?
+  
+  @@index([status, priority])
+  @@index([type])
+  @@index([projectId])
+  @@map("jobs")
+}
+
+enum JobType {
+  IMPORT
+  TRANSCRIBE
+  ANALYZE
+  RENDER
+  PROXY
+  EXTRACT
+  COMPILE
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  RETRYING
+}
+
+model RenderJob {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId       String   @unique @db.Uuid
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  editId      String   @db.Uuid
+  edit        Edit     @relation(fields: [editId], references: [id])
+  
+  outputPath  String?
+  preset      Json
+  watermark   Json?
+  
+  frameCount  Int?
+  currentFrame Int     @default(0)
+  fps         Float?
+  
+  createdAt   DateTime @default(now())
+  
+  @@index([editId])
+  @@map("render_jobs")
+}
+
+model Worker {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type        String
+  status      WorkerStatus
+  currentJobId String?  @db.Uuid
+  
+  cpuUsage    Float?
+  memoryUsage Float?
+  
+  lastHeartbeat DateTime @default(now())
+  startedAt   DateTime @default(now())
+  
+  @@index([status])
+  @@index([type])
+  @@map("workers")
+}
+
+enum WorkerStatus {
+  IDLE
+  BUSY
+  OFFLINE
+  ERROR
+}
+
+// Full-text search support (PostgreSQL specific)
+// For other databases, use application-level search or external services
+model TranscriptSearch {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clipId      String   @db.Uuid
+  mediaId     String   @db.Uuid
+  transcript  String   @db.Text
+  
+  @@index([clipId])
+  @@index([mediaId])
+  @@map("transcript_search")
+  // PostgreSQL: @@index([transcript], type: GIN)
+}

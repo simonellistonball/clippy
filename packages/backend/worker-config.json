@@ -1,0 +1,140 @@
+{
+  "development": {
+    "workers": [
+      {
+        "id": "python-speaker-1",
+        "type": "python",
+        "script": "workers/speaker_analysis_worker.py",
+        "queue": "clippy-speaker-analysis",
+        "concurrency": 1,
+        "args": ["--redis-host", "localhost", "--redis-port", "6379"],
+        "env": {
+          "PYTHONPATH": ".",
+          "REDIS_HOST": "localhost",
+          "REDIS_PORT": "6379"
+        }
+      },
+      {
+        "id": "ts-transcription-1",
+        "type": "typescript",
+        "script": "workers/transcription-worker.js",
+        "queue": "clippy-transcription",
+        "concurrency": 1,
+        "env": {
+          "REDIS_HOST": "localhost",
+          "REDIS_PORT": "6379",
+          "WORKER_CONCURRENCY": "1"
+        }
+      },
+      {
+        "id": "ts-audio-1",
+        "type": "typescript", 
+        "script": "workers/audio-extraction-worker.js",
+        "queue": "clippy-audio-extraction",
+        "concurrency": 2,
+        "env": {
+          "REDIS_HOST": "localhost",
+          "REDIS_PORT": "6379",
+          "WORKER_CONCURRENCY": "2"
+        }
+      }
+    ]
+  },
+  "production": {
+    "workers": [
+      {
+        "id": "python-speaker-1",
+        "type": "python",
+        "script": "workers/speaker_analysis_worker.py", 
+        "queue": "clippy-speaker-analysis",
+        "concurrency": 1,
+        "args": ["--redis-host", "redis", "--redis-port", "6379"],
+        "env": {
+          "PYTHONPATH": ".",
+          "REDIS_HOST": "redis",
+          "REDIS_PORT": "6379"
+        }
+      },
+      {
+        "id": "python-speaker-2",
+        "type": "python",
+        "script": "workers/speaker_analysis_worker.py",
+        "queue": "clippy-speaker-analysis", 
+        "concurrency": 1,
+        "args": ["--redis-host", "redis", "--redis-port", "6379"],
+        "env": {
+          "PYTHONPATH": ".",
+          "REDIS_HOST": "redis",
+          "REDIS_PORT": "6379"
+        }
+      },
+      {
+        "id": "ts-transcription-1",
+        "type": "typescript",
+        "script": "workers/transcription-worker.js",
+        "queue": "clippy-transcription",
+        "concurrency": 1,
+        "env": {
+          "REDIS_HOST": "redis",
+          "REDIS_PORT": "6379",
+          "WORKER_CONCURRENCY": "1"
+        }
+      },
+      {
+        "id": "ts-transcription-2",
+        "type": "typescript",
+        "script": "workers/transcription-worker.js", 
+        "queue": "clippy-transcription",
+        "concurrency": 1,
+        "env": {
+          "REDIS_HOST": "redis",
+          "REDIS_PORT": "6379",
+          "WORKER_CONCURRENCY": "1"
+        }
+      },
+      {
+        "id": "ts-audio-1",
+        "type": "typescript",
+        "script": "workers/audio-extraction-worker.js",
+        "queue": "clippy-audio-extraction",
+        "concurrency": 2,
+        "env": {
+          "REDIS_HOST": "redis", 
+          "REDIS_PORT": "6379",
+          "WORKER_CONCURRENCY": "2"
+        }
+      },
+      {
+        "id": "ts-audio-2",
+        "type": "typescript",
+        "script": "workers/audio-extraction-worker.js",
+        "queue": "clippy-audio-extraction",
+        "concurrency": 2,
+        "env": {
+          "REDIS_HOST": "redis",
+          "REDIS_PORT": "6379", 
+          "WORKER_CONCURRENCY": "2"
+        }
+      }
+    ]
+  },
+  "scaling": {
+    "presets": {
+      "minimal": {
+        "clippy-speaker-analysis": { "count": 1, "type": "python", "script": "workers/speaker_analysis_worker.py" },
+        "clippy-transcription": { "count": 1, "type": "typescript", "script": "workers/transcription-worker.js" },
+        "clippy-audio-extraction": { "count": 1, "type": "typescript", "script": "workers/audio-extraction-worker.js" }
+      },
+      "standard": {
+        "clippy-speaker-analysis": { "count": 2, "type": "python", "script": "workers/speaker_analysis_worker.py" },
+        "clippy-transcription": { "count": 2, "type": "typescript", "script": "workers/transcription-worker.js" },
+        "clippy-audio-extraction": { "count": 2, "type": "typescript", "script": "workers/audio-extraction-worker.js" }
+      },
+      "high-load": {
+        "clippy-speaker-analysis": { "count": 4, "type": "python", "script": "workers/speaker_analysis_worker.py" },
+        "clippy-transcription": { "count": 4, "type": "typescript", "script": "workers/transcription-worker.js" },
+        "clippy-audio-extraction": { "count": 3, "type": "typescript", "script": "workers/audio-extraction-worker.js" }
+      }
+    }
+  }
+}

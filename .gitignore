@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+packages/*/dist/
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# Generated files
+packages/*/src/generated/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+temp/
+*.tmp
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+postgres_data/
+redis_data/
+media_storage/
+export_storage/
+
+tmp/

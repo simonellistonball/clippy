@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "baseUrl": "./src",
+    "isolatedModules": true,
+    "paths": {
+      "@/*": ["*"],
+      "@/services/*": ["services/*"],
+      "@/api/*": ["api/*"],
+      "@/storage/*": ["storage/*"],
+      "@/config/*": ["config/*"],
+      "@/utils/*": ["utils/*"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,33 @@
+FROM node:20-alpine
+
+# Install FFmpeg
+RUN apk add --no-cache ffmpeg
+
+WORKDIR /app
+
+# Copy and install shared package first (without any existing node_modules)
+COPY packages/shared/package*.json ./packages/shared/
+COPY packages/shared/src ./packages/shared/src
+COPY packages/shared/tsconfig.json ./packages/shared/tsconfig.json
+RUN cd packages/shared && npm install && npm run build
+
+# Copy backend package files and install
+COPY packages/backend/package*.json ./packages/backend/
+COPY packages/backend/prisma ./packages/backend/prisma
+
+# Set working directory to backend
+WORKDIR /app/packages/backend
+
+# Clean install backend dependencies with no cache
+RUN npm install --no-package-lock --force
+
+# Copy remaining backend source
+COPY packages/backend/src ./packages/backend/src
+COPY packages/backend/tsconfig.json ./packages/backend/tsconfig.json
+
+# Create necessary directories
+RUN mkdir -p /app/media /app/exports /app/temp /app/storage
+
+EXPOSE 3000
+
+CMD ["npm", "run", "dev"]

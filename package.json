@@ -1,0 +1,50 @@
+{
+  "name": "clippy-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clippy MCP Video Editor - Non-destructive video editing with LLM integration",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=packages/shared && npm run build --workspaces --if-present",
+    "dev": "concurrently \"npm run backend:dev\" \"npm run web:dev\" \"npm run mcp:dev\" --names \"backend,web,mcp\" --prefix-colors \"cyan,magenta,yellow\"",
+    "dev:all": "npm run dev --workspaces --if-present",
+    "dev:full": "concurrently \"npm run backend:dev\" \"npm run web:dev\" \"npm run mcp:dev\" \"npm run workers:dev\" --names \"backend,web,mcp,workers\" --prefix-colors \"cyan,magenta,yellow,green\"",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "backend:dev": "npm run dev --workspace=packages/backend",
+    "shared:build": "npm run build --workspace=packages/shared",
+    "web:dev": "npm run dev --workspace=packages/web",
+    "mcp:dev": "npm run dev --workspace=packages/mcp-server",
+    "workers:dev": "npm run dev --workspace=packages/workers",
+    "docker:dev": "docker-compose -f docker-compose.dev.yml up --build",
+    "docker:dev:down": "docker-compose -f docker-compose.dev.yml down -v",
+    "db:setup": "cd packages/backend && npx prisma migrate dev --name init",
+    "db:studio": "cd packages/backend && npx prisma studio",
+    "db:reset": "cd packages/backend && npx prisma migrate reset --force",
+    "mcp:inspect": "cd packages/mcp-server && npm run build && npx @modelcontextprotocol/inspector node dist/index.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "concurrently": "^8.0.0",
+    "eslint": "^8.0.0",
+    "husky": "^8.0.0",
+    "lint-staged": "^15.0.0",
+    "prettier": "^3.0.0",
+    "prisma": "^6.15.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.15.0"
+  }
+}
